@@ -370,17 +370,31 @@ const galDel=(id,i)=>{const p=PR.find(x=>x.id==id);p.gal.splice(i,1);save();go()
 const galMain=(id,i)=>{const p=PR.find(x=>x.id==id),u=p.gal[i];if(p.img)p.gal[i]=p.img;else p.gal.splice(i,1);p.img=u;save();go()};
 const GTH=p=>{const l=[p.img,...(p.gal||[])].filter(Boolean);return l.length>1?`<div class="thm">${l.map((u,i)=>`<img src="${u}" class="${i?'':'on'}" onclick="pmSet(this)" alt="">`).join('')}</div>`:''};
 const pmSet=e=>{$d('#pmain').innerHTML='<img src="'+e.src+'" alt="">';document.querySelectorAll('.thm img').forEach(x=>x.classList.toggle('on',x===e))};
-/* ---- sms / email gateway ---- */
-const LOCALONLY=['admin_login','site_error'];
-const nf=async b=>{try{const r=await fetch('/.netlify/functions/notify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(r.status==404||r.status==405)return{ok:false,off:1};const j=await r.json();return /not_configured/.test(j.error||'')?{ok:false,off:1}:j}catch(e){return{ok:false,off:1}}};
-const ntf=async(e,code)=>{const cu=e.to==='مشتری',o=cu?OR.find(r=>r.id==code):null,ph=cu?(o&&o.ph):T.adminPhone,em=cu?(o&&o.em):T.adminEmail,res=[];
- if(T.smsOn!=='0'&&/^09\d{9}$/.test(ph||''))res.push(['پیامک',await nf({action:'sms',to:ph,text:e.x})]);
- if(T.mailOn!=='0'&&/@/.test(em||''))res.push(['ایمیل',await nf({action:'email',to:em,subject:'Decotak',text:e.x})]);
- e.st=res.length?res.map(([k,r])=>k+': '+(r.ok?'ارسال شد':r.off?'سرویس متصل نیست':'ناموفق')).join(' · '):'بدون شماره/ایمیل مقصد';save();if(tab=='sms'&&document.querySelector('.adm'))go()};
-const sms=(ev,code,date)=>{const t=SMT[ev];if(!t)return;const x=t[1].replace('#CODE#',code||'').replace('#DATE#',date||''),e={t:now(),ev,to:t[0],x,st:LOCALONLY.includes(ev)?'ثبت محلی':'در صف'};LOG.unshift(e);LOG=LOG.slice(0,60);save();if(!LOCALONLY.includes(ev))ntf(e,code)};
-const chkNet=async()=>{const r=await nf({action:'status'}),e=$d('#nst');e.innerHTML=r.off?'سرویس سرور فعال نیست. پروژه باید با پوشه‌ی <b dir="ltr">netlify/functions</b> از طریق گیتهاب منتشر شود.':`پیامک: <b>${r.sms?'متصل':'نیازمند API'}</b> · ایمیل: <b>${r.email?'متصل':'نیازمند API'}</b> · کد ورود مشتری: <b>${r.otp&&r.sms?'آماده':'نیازمند OTP_SECRET و پیامک'}</b>`};
-const testN=async k=>{const v=k=='sms'?dg($d('#tsp').value.trim()):$d('#tem').value.trim();if(!v)return toast('مقصد را وارد کنید');const r=await nf(k=='sms'?{action:'sms',to:v,text:'Decotak: پیامک آزمایشی'}:{action:'email',to:v,subject:'Decotak',text:'ایمیل آزمایشی Decotak'});toast(r.ok?'ارسال شد':r.off?'سرویس هنوز متصل نیست':'ارسال ناموفق بود')};
-const NETUI=()=>`<div class="card" style="margin-bottom:14px"><b>وضعیت اتصال</b><p id="nst" class="soon" style="margin:8px 0">برای بررسی، دکمه را بزنید.</p><button class="btn s" onclick="chkNet()">بررسی اتصال</button></div><div class="card" style="margin-bottom:14px"><b>هشدارهای مدیریتی و روشن/خاموش</b><div class="fg"><label>موبایل مدیر<input value="${E(T.adminPhone)}" onchange="T.adminPhone=dg(this.value);save();toast('ذخیره شد')"></label><label>ایمیل مدیر<input dir="ltr" value="${E(T.adminEmail)}" onchange="T.adminEmail=this.value.trim();save();toast('ذخیره شد')"></label><label>ارسال پیامک<select onchange="T.smsOn=this.value;save()"><option value="1" ${T.smsOn!='0'?'selected':''}>فعال</option><option value="0" ${T.smsOn=='0'?'selected':''}>غیرفعال</option></select></label><label>ارسال ایمیل<select onchange="T.mailOn=this.value;save()"><option value="1" ${T.mailOn!='0'?'selected':''}>فعال</option><option value="0" ${T.mailOn=='0'?'selected':''}>غیرفعال</option></select></label></div></div><div class="card" style="margin-bottom:14px"><b>ارسال آزمایشی</b><div class="fg"><input id="tsp" placeholder="09123456789"><button class="btn s" onclick="testN('sms')">پیامک آزمایشی</button><input id="tem" dir="ltr" placeholder="name@example.com"><button class="btn s" onclick="testN('email')">ایمیل آزمایشی</button></div></div><div class="card"><b>راه‌اندازی (فقط یک‌بار)</b><p style="color:var(--mut)">در Netlify: Site configuration ← Environment variables، این مقدارها را اضافه کنید و بعد یک‌بار Deploy مجدد بزنید:</p><ol style="line-height:2" dir="ltr"><li><code>SMSIR_API_KEY</code> + <code>SMSIR_LINE</code> (sms.ir)</li><li>یا <code>KAVENEGAR_API_KEY</code> (+ <code>KAVENEGAR_SENDER</code>)</li><li><code>RESEND_API_KEY</code> + <code>MAIL_FROM</code> (ایمیل)</li><li><code>OTP_SECRET</code> (یک متن تصادفی بلند، برای کد ورود مشتری)</li></ol></div>`;
+/* ---- SMS.ir template gateway ---- */
+const nf=async b=>{try{const r=await fetch('/.netlify/functions/notify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));return r.ok?j:{ok:false,error:j.error||'request_failed'}}catch(e){return{ok:false,error:'network_error'}}};
+const sendTemplate=async(action,data)=>nf({action,...data});
+const sms=(ev,code,date)=>{
+ const o=OR.find(r=>r.id==code);
+ const e={t:now(),ev,to:['order_confirmed','ready','survey'].includes(ev)?'مشتری':'مدیر',x:'',st:'در صف'};
+ LOG.unshift(e);LOG=LOG.slice(0,60);save();
+ let action=null,data={};
+ if(ev==='signup'){
+   action='signup';data={phone:code,name:(CL[code]&&CL[code].name)||'مشتری دکوتاک'};
+ }else if(ev==='order_confirmed'&&o&&o.ph){
+   action='order_confirmed';data={phone:o.ph,name:o.cu||'مشتری',code:o.id,date:date||o.est||'متعاقباً اعلام می‌شود'};
+ }else if(ev==='ready'&&o&&o.ph){
+   action='ready';data={phone:o.ph,name:o.cu||'مشتری',code:o.id};
+ }else if(ev==='survey'&&o&&o.ph){
+   action='survey';data={phone:o.ph,name:o.cu||'مشتری'};
+ }else if(ev==='order_new'||ev==='low_stock'){
+   e.st='نیازمند اتصال امن سمت سرور';e.x='ارسال اعلان مدیر فقط پس از انتقال ثبت سفارش/انبار به سرور فعال می‌شود.';save();return;
+ }else{
+   e.st='ثبت محلی';e.x='این الگو در گردش فعلی فعال نیست.';save();return;
+ }
+ sendTemplate(action,data).then(r=>{e.st=r.ok?'ارسال شد':r.error==='sms_not_configured'?'نیازمند تنظیم API':r.error==='rate_limit'?'محدودیت ارسال':'ارسال ناموفق';save();if(tab==='sms'&&document.querySelector('.adm'))go()});
+};
+const chkNet=async()=>{const r=await nf({action:'status'}),e=$d('#nst');e.innerHTML=r.off?'سرویس سرور فعال نیست.':`پیامک: <b>${r.sms?'API متصل':'نیازمند API Key'}</b> · کد ورود: <b>${r.otp?'آماده':'نیازمند OTP_SECRET و API Key'}</b>`};
+const NETUI=()=>`<div class="card" style="margin-bottom:14px"><b>وضعیت اتصال SMS.ir</b><p id="nst" class="soon" style="margin:8px 0">برای بررسی، دکمه را بزنید.</p><button class="btn s" onclick="chkNet()">بررسی اتصال</button></div><div class="card"><b>تنظیمات سرور Netlify</b><p style="color:var(--mut)">در Netlify → Site configuration → Environment variables این متغیرها را ثبت کنید. سپس Deploy جدید انجام دهید.</p><ol style="line-height:2" dir="ltr"><li><code>SMSIR_API_KEY</code></li><li><code>OTP_SECRET</code> (یک کلید تصادفی بلند)</li><li><code>SMS_HOOK_SECRET</code> (برای اعلان‌های امن مدیر)</li><li><code>MANAGER_MOBILE</code> (شماره مدیر با فرمت 09xxxxxxxxx)</li></ol><p class="soon">کلید API را در کد سایت یا GitHub قرار ندهید. ارسال پیامک آزمایشی به‌صورت خودکار انجام نمی‌شود.</p></div>`;
 /* ---- customer club ---- */
 let CL={},CUR='',AC={s:0,ph:'',tk:'',tst:'',tb:'me'};
 try{CL=JSON.parse(localStorage.getItem('dtcl'))||{}}catch(e){}
@@ -392,11 +406,11 @@ const lvl=l=>{let i=0;LV.forEach((x,k)=>{if(l>=x[1])i=k});return i};
 const CP=k=>CUR&&CL[CUR]?(k=='ph'?CUR:CL[CUR][k]||''):'';
 const award=o=>{if(!o.ph||o.pa)return;const k=Math.floor((o.tot||0)/PT_PER),c=cl(o.ph);c.pts+=k;c.life+=k;c.hist.unshift({t:now(),d:'سفارش '+o.id,v:k});o.pa=1;scl()};
 const PTBOX=()=>CUR&&CL[CUR]&&CL[CUR].pts>0?`<label class="w" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="cpts" style="width:auto"> استفاده از ${N(CL[CUR].pts)} امتیاز باشگاه (${N(CL[CUR].pts*PT_VAL)} تومان تخفیف)</label>`:'';
-const sendCode=async()=>{const ph=dg($d('#mob').value.trim());if(!/^09\d{9}$/.test(ph))return toast('شماره موبایل معتبر نیست');AC.ph=ph;const r=await nf({action:'otp_send',phone:ph});if(r.ok){AC.tk=r.token;AC.tst='';toast('کد ارسال شد')}else if(r.off){AC.tk='test';AC.tst=String(Math.floor(10000+Math.random()*89999))}else return toast('ارسال کد ناموفق بود؛ کمی بعد دوباره تلاش کنید');AC.s=1;go()};
-const verCode=async()=>{const c=dg($d('#cod').value.trim());if(c.length<5)return toast('کد ۵ رقمی را وارد کنید');let ok=false;if(AC.tk==='test')ok=c===AC.tst;else{const r=await nf({action:'otp_verify',phone:AC.ph,code:c,token:AC.tk});ok=!!r.ok}if(!ok)return toast('کد درست نیست');CUR=AC.ph;try{localStorage.setItem('dtcur',CUR)}catch(e){}const f=!CL[CUR];cl(CUR);scl();AC={s:0,ph:'',tk:'',tst:'',tb:'me'};if(f)sms('signup',CUR);go()};
+const sendCode=async()=>{const ph=dg($d('#mob').value.trim());if(!/^09\d{9}$/.test(ph))return toast('شماره موبایل معتبر نیست');AC.ph=ph;const r=await nf({action:'otp_send',phone:ph});if(r.ok){AC.tk=r.token;AC.tst='';toast('کد ارسال شد')}else return toast('ارسال کد ناموفق بود؛ کمی بعد دوباره تلاش کنید');AC.s=1;go()};
+const verCode=async()=>{const c=dg($d('#cod').value.trim());if(c.length!==6)return toast('کد ۶ رقمی را وارد کنید');let ok=false;const r=await nf({action:'otp_verify',phone:AC.ph,code:c,token:AC.tk});ok=!!r.ok;if(!ok)return toast('کد درست نیست');CUR=AC.ph;try{localStorage.setItem('dtcur',CUR)}catch(e){}const f=!CL[CUR];cl(CUR);scl();AC={s:0,ph:'',tk:'',tst:'',tb:'me'};if(f)sms('signup',CUR);go()};
 const outCu=()=>{CUR='';try{localStorage.removeItem('dtcur')}catch(e){}go()};
 const ACC=()=>{const hd='<nav class="bc"><a href="#home">خانه</a> › <span>حساب کاربری</span></nav><small class="ey">باشگاه دکوتاک</small><h1 class="at">خانهٔ شما، حساب شما</h1>';
- if(!CUR)return hd+`<div class="tabs2"><b>ورود</b><a href="#track">پیگیری سفارش</a></div><div class="lf">${AC.s==0?`<h3>ورود با شمارهٔ موبایل</h3><p>برای مشاهدهٔ سفارش‌ها و امتیازهای باشگاه، تأیید شمارهٔ موبایل لازم است.</p><label>شمارهٔ موبایل<input id="mob" inputmode="tel" dir="ltr" placeholder="09121234567" value="${E(AC.ph)}"></label><button class="btn" onclick="sendCode()">دریافت کد تأیید ${ARW}</button>`:`<h3>کد تأیید</h3><p>کد ارسال‌شده به ${E(AC.ph)} را وارد کنید.</p>${AC.tst?`<div class="nt">حالت آزمایشی: سرویس پیامک هنوز متصل نیست. کد شما: <b dir="ltr">${AC.tst}</b></div>`:''}<label>کد<input id="cod" inputmode="numeric" dir="ltr" maxlength="5"></label><div class="row"><button class="btn" onclick="verCode()">ورود</button><button class="btn o" onclick="AC.s=0;go()">تغییر شماره</button></div>`}</div><a class="stf" href="#admin">ورود به پنل کارکنان</a>`;
+ if(!CUR)return hd+`<div class="tabs2"><b>ورود</b><a href="#track">پیگیری سفارش</a></div><div class="lf">${AC.s==0?`<h3>ورود با شمارهٔ موبایل</h3><p>برای مشاهدهٔ سفارش‌ها و امتیازهای باشگاه، تأیید شمارهٔ موبایل لازم است.</p><label>شمارهٔ موبایل<input id="mob" inputmode="tel" dir="ltr" placeholder="09121234567" value="${E(AC.ph)}"></label><button class="btn" onclick="sendCode()">دریافت کد تأیید ${ARW}</button>`:`<h3>کد تأیید</h3><p>کد ارسال‌شده به ${E(AC.ph)} را وارد کنید.</p><label>کد<input id="cod" inputmode="numeric" dir="ltr" maxlength="6"></label><div class="row"><button class="btn" onclick="verCode()">ورود</button><button class="btn o" onclick="AC.s=0;go()">تغییر شماره</button></div>`}</div><a class="stf" href="#admin">ورود به پنل کارکنان</a>`;
  const c=cl(CUR),L=lvl(c.life),nx=LV[L+1],mo=OR.filter(o=>o.ph==CUR);
  const tabs=[['me','حساب من'],['orders','سفارش‌های من'],['pts','امتیازهای من']].map(([k,v])=>`<button class="${AC.tb==k?'on':''}" onclick="AC.tb='${k}';go()">${v}</button>`).join('');
  let b='';
