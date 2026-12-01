@@ -35,7 +35,7 @@ const json = (statusCode, data) => ({
   body: JSON.stringify(data)
 });
 
-const validMobile = value => /^09\\d{9}$/.test(String(value || ""));
+const validMobile = value => /^09\d{9}$/.test(String(value || ""));
 const clean = (value, max = 80) => String(value ?? "").trim().slice(0, max);
 const getHeader = (headers, name) => {
   const key = Object.keys(headers || {}).find(k => k.toLowerCase() === name.toLowerCase());
@@ -122,6 +122,10 @@ exports.handler = async event => {
     getHeader(event.headers, "x-forwarded-for").split(",")[0].trim() || "unknown";
 
   try {
+    if (body.action === "status") {
+      return json(200, { ok: true, sms: !!process.env.SMSIR_API_KEY, otp: !!(process.env.SMSIR_API_KEY && process.env.OTP_SECRET) });
+    }
+
     if (body.action === "otp_send") {
       const mobile = clean(body.phone, 11);
       if (!validMobile(mobile)) return json(400, { ok: false, error: "invalid_mobile" });
@@ -143,7 +147,7 @@ exports.handler = async event => {
       const code = clean(body.code, 6);
       const [expiresText, signature] = String(body.token || "").split(".");
       const expiresAt = Number(expiresText);
-      if (!validMobile(mobile) || !/^\\d{6}$/.test(code) ||
+      if (!validMobile(mobile) || !/^\d{6}$/.test(code) ||
           !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() ||
           expiresAt > Date.now() + OTP_TTL_MS + 30000 ||
           !process.env.OTP_SECRET || !signature) {
